@@ -68,7 +68,9 @@ def main():
     # 計時存在 _tts_cache\_first_fail.txt，跨次呼叫延續。設 NARRATE_PATIENCE_SEC=0 等於舊行為。
     patience = float(os.environ.get("NARRATE_PATIENCE_SEC", "600"))  # 11-27 由 1200 降為 600
     fail_mark = os.path.join(cache_dir, "_first_fail.txt")
-    use_edge = not (os.environ.get("GPT_SOVITS_API") or os.environ.get("ELEVENLABS_API_KEY"))
+    # 有 Azure 官方金鑰時走 tts.synth（Azure → edge → 機器音），不需要 edge 耐心重試
+    use_edge = not (os.environ.get("GPT_SOVITS_API") or os.environ.get("ELEVENLABS_API_KEY")
+                    or os.environ.get("AZURE_SPEECH_KEY"))
 
     def waited():
         try:

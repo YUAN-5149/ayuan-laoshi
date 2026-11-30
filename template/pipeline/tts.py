@@ -1,7 +1,8 @@
 """文字轉語音，後端依環境變數自動選擇（優先序由上到下）：
   1. GPT-SoVITS 本地 API   －－ 設定 GPT_SOVITS_API（你自己訓練的聲音、離線免費）
   2. ElevenLabs           －－ 設定 ELEVENLABS_API_KEY（雲端客製聲音）
-  3. edge-tts             －－ 預設備援（免費，非本人聲音）
+  3. Azure Speech 官方    －－ 設定 AZURE_SPEECH_KEY + AZURE_SPEECH_REGION（同 YunJhe 聲音、官方端點）
+  4. edge-tts             －－ 預設備援（免費，非本人聲音）
 
 用法:
     python tts.py script.txt output.mp3
@@ -145,6 +146,51 @@ async def tts_edge(text: str, out_path: str):
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
+def tts_azure(text: str, out_path: str):
+    """微軟官方 Azure Speech REST API（2026-11-30 加）。
+
+    跟 edge-tts 同一個 zh-TW-YunJheNeural 聲音，但走官方付費/免費額度端點，
+    不受免費「朗讀」端點 11-24 起對特定字串固定 NoAudioReceived 的問題影響。
+    需要使用者層級環境變數 AZURE_SPEECH_KEY、AZURE_SPEECH_REGION（例如 eastasia）。
+    輸出 24kHz mp3，與 edge-tts 同規格（narrate_slides 的快取只收 24kHz）。
+    """
+    import time
+    import urllib.error
+    import urllib.request
+    from xml.sax.saxutils import escape
+    key = os.environ["AZURE_SPEECH_KEY"]
+    region = os.environ.get("AZURE_SPEECH_REGION", "eastasia")
+    voice = os.environ.get("EDGE_TTS_VOICE", "zh-TW-YunJheNeural")
+    rate = os.environ.get("AZURE_TTS_RATE", os.environ.get("EDGE_TTS_RATE", "+8%"))
+    ssml = (f"<speak version='1.0' xml:lang='zh-TW'><voice name='{voice}'>"
+            f"<prosody rate='{rate}'>{escape(text)}</prosody></voice></speak>")
+    url = f"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1"
+    last = None
+    for attempt in range(4):
+        req = urllib.request.Request(url, data=ssml.encode("utf-8"), method="POST", headers={
+            "Ocp-Apim-Subscription-Key": key,
+            "Content-Type": "application/ssml+xml",
+            "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+            "User-Agent": "tts-pipeline",
+        })
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                data = r.read()
+            if len(data) > 1000:
+                with open(out_path, "wb") as f:
+                    f.write(data)
+                return
+            last = RuntimeError(f"Azure 回傳音訊過短（{len(data)} bytes）")
+        except urllib.error.HTTPError as e:
+            last = RuntimeError(f"Azure HTTP {e.code}：{e.read()[:200]!r}")
+            if e.code in (400, 401, 403):  # 金鑰/區域/SSML 錯，重試沒用
+                break
+        except Exception as e:
+            last = e
+        time.sleep(3 * (attempt + 1))  # 429/5xx/網路 → 退避重試
+    raise last
+
+
 def tts_elevenlabs(text: str, out_path: str):
     import requests
     api_key = os.environ["ELEVENLABS_API_KEY"]
@@ -278,6 +324,20 @@ def synth(text: str, out_path: str):
         tts_gpt_sovits(text, out_path)
     elif os.environ.get("ELEVENLABS_API_KEY"):
         tts_elevenlabs(text, out_path)
+    elif os.environ.get("AZURE_SPEECH_KEY"):
+        try:
+            tts_azure(text, out_path)
+            return
+        except Exception as e:  # Azure 掛了（額度用完、金鑰失效）→ 退回 edge-tts → 機器音
+            print(f"Azure TTS 失敗，改試 edge-tts：{e}")
+            alert_fallback(RuntimeError(f"Azure TTS 失敗：{e}"))
+        try:
+            asyncio.run(tts_edge(text, out_path))
+            if not (os.path.exists(out_path) and os.path.getsize(out_path) > 1000):
+                raise RuntimeError("edge-tts 產出為空")
+        except Exception as e:
+            print(f"edge-tts 也失敗，改用 Windows 離線語音保底：{e}")
+            tts_sapi(text, out_path)
     else:
         try:
             asyncio.run(tts_edge(text, out_path))
