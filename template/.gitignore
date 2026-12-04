@@ -5,3 +5,5 @@ pipeline/token.json
 # 產出與紀錄
 output/
 logs/
+
+assets/soundfonts/

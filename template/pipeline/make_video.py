@@ -192,18 +192,29 @@ def main():
         vmap = "[vc]"
 
     # 背景配樂（選填）：偵測到就低音量墊在旁白下、結尾淡出。
+    # 人聲閃避（ducking）：旁白一出聲，配樂自動再壓低，句子間的空檔再浮回來，
+    # 不會蓋到人聲。AYUAN_BGM_DUCK=0 可關閉（回到固定音量）。
     bgm = find_bgm()
     if bgm:
-        vol = os.environ.get("AYUAN_BGM_VOLUME", "0.12")
+        duck = os.environ.get("AYUAN_BGM_DUCK", "1") != "0"
+        vol = os.environ.get("AYUAN_BGM_VOLUME", "0.15" if duck else "0.12")
         inputs += ["-stream_loop", "-1", "-i", os.path.abspath(bgm)]
         fade_st = max(0.0, total - 2.0)
-        parts.append(
-            f"[{audio_idx}:a]volume=1.0[an];"
-            f"[{next_idx}:a]volume={vol},afade=t=out:st={fade_st:.2f}:d=2[am];"
-            f"[an][am]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]"
-        )
+        if duck:
+            parts.append(
+                f"[{audio_idx}:a]asplit=2[an][sc];"
+                f"[{next_idx}:a]volume={vol},afade=t=out:st={fade_st:.2f}:d=2[am0];"
+                f"[am0][sc]sidechaincompress=threshold=0.015:ratio=8:attack=30:release=450[am];"
+                f"[an][am]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]"
+            )
+        else:
+            parts.append(
+                f"[{audio_idx}:a]volume=1.0[an];"
+                f"[{next_idx}:a]volume={vol},afade=t=out:st={fade_st:.2f}:d=2[am];"
+                f"[an][am]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]"
+            )
         amap = "[aout]"
-        print(f"（偵測到背景配樂 {os.path.basename(bgm)}，音量 {vol}）")
+        print(f"（偵測到背景配樂 {os.path.basename(bgm)}，音量 {vol}，人聲閃避 {'開' if duck else '關'}）")
     else:
         amap = f"{audio_idx}:a"
 
