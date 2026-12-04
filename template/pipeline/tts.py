@@ -14,6 +14,10 @@ import sys
 import tempfile
 
 
+# 2026-12-04 金主決定改用 Yunxi：免費端點的 zh-TW-YunJheNeural 自 11-24 起對大量句子固定 NoAudioReceived。
+# 要換回或改別的聲音，改這裡或設環境變數 EDGE_TTS_VOICE。
+DEFAULT_VOICE = "zh-CN-YunxiNeural"
+
 _LAST_EDGE_REQ = [0.0]
 
 
@@ -46,7 +50,7 @@ async def tts_edge(text: str, out_path: str):
     import shutil
     import edge_tts
     # zh-TW 男聲: zh-TW-YunJheNeural, 女聲: zh-TW-HsiaoChenNeural
-    voice = os.environ.get("EDGE_TTS_VOICE", "zh-TW-YunJheNeural")
+    voice = os.environ.get("EDGE_TTS_VOICE", DEFAULT_VOICE)
     rate = os.environ.get("EDGE_TTS_RATE", "+8%")
     raw_parts = [p.strip() for p in re.split(r"(?<=[。！？!?\n])", text) if p.strip()]
     # 引號內的句末標點會切出「』」」這種純標點碎片，edge-tts 對它必回 NoAudioReceived
@@ -160,7 +164,7 @@ def tts_azure(text: str, out_path: str):
     from xml.sax.saxutils import escape
     key = os.environ["AZURE_SPEECH_KEY"]
     region = os.environ.get("AZURE_SPEECH_REGION", "eastasia")
-    voice = os.environ.get("EDGE_TTS_VOICE", "zh-TW-YunJheNeural")
+    voice = os.environ.get("AZURE_TTS_VOICE", "zh-TW-YunJheNeural")  # 官方端點仍可用原本的台灣男聲
     rate = os.environ.get("AZURE_TTS_RATE", os.environ.get("EDGE_TTS_RATE", "+8%"))
     ssml = (f"<speak version='1.0' xml:lang='zh-TW'><voice name='{voice}'>"
             f"<prosody rate='{rate}'>{escape(text)}</prosody></voice></speak>")

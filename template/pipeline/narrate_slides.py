@@ -45,7 +45,7 @@ def main():
     import shutil as _sh
     cache_dir = os.path.join(os.path.dirname(os.path.abspath(out_path)), "_tts_cache")
     os.makedirs(cache_dir, exist_ok=True)
-    voice_key = os.environ.get("EDGE_TTS_VOICE", "zh-TW-YunJheNeural") + os.environ.get("TTS_ENGINE", "")
+    voice_key = os.environ.get("EDGE_TTS_VOICE", tts_lib.DEFAULT_VOICE) + os.environ.get("TTS_ENGINE", "")
 
     def sample_rate(p):
         out = subprocess.run([FFPROBE, "-v", "error", "-select_streams", "a:0", "-show_entries",
