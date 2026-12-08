@@ -210,11 +210,11 @@ $LongDay = if ($env:AYUAN_LONG_DAY) { $env:AYUAN_LONG_DAY } else { 'Sunday' }
 if ((Get-Date).DayOfWeek.ToString() -eq $LongDay) {
     $env:VIDEO_VERTICAL = '0'
     # 2026-10-24 金主明確指定恢復週日橫式長片：Agent 曾依舊數據自行改成直式 Shorts，現在不准覆蓋。
-    $FormatHint = '長片（橫式 16:9、阿遠實測、約 3~6 分鐘、字卡 8~12 張）。【金主 2026-10-24 明確指定】今天一定要做橫式長片，不可自行改成直式 Shorts，MEMORY 裡「橫式長片已死」的舊結論不適用於今天'
+    $FormatHint = '長片（橫式 16:9、阿遠實測、目標約 3 分鐘（170~200 秒、最長不超過 4 分鐘）、字卡 12~16 張、腳本約 750~900 字、每 2~3 張一個笑點，學「蝦說 AI」的「是真的嗎？我實測 N 次」手法）。【金主 2026-10-24 明確指定】今天一定要做橫式長片，不可自行改成直式 Shorts，MEMORY 裡「橫式長片已死」的舊結論不適用於今天'
 } else {
     $env:VIDEO_VERTICAL = '1'
     # 2026-11-09 曾試縮到 30~45 秒，金主看完覺得太短、不好看，同日改回原本長度（不可再自行縮短）。
-    $FormatHint = 'Shorts（直式 9:16、精簡明快、60~90 秒、字卡 4~6 張，腳本全長約 250~400 字）。【金主 2026-11-09 明確指定】不可自行縮短到 60 秒以下'
+    $FormatHint = 'Shorts（直式 9:16、精簡明快、60~90 秒、字卡 6~8 張（約 10~12 秒換一張畫面），腳本全長約 250~400 字，每 2~3 張一個笑點）。【金主 2026-11-09 明確指定】不可自行縮短到 60 秒以下'
 }
 "FORMAT=$(if ($env:VIDEO_VERTICAL -eq '0') {'LONG 16:9'} else {'SHORTS 9:16'})（長片日=$LongDay）" | Add-Content $log
 
@@ -267,7 +267,7 @@ $maxAttempts = 2
 # （2026-06-28 週日長片日就因 claude -p 無 timeout 卡死，整天沒發片也沒推播）。
 # 可用環境變數 AYUAN_ATTEMPT_TIMEOUT_SEC 覆蓋，預設 1500 秒（25 分鐘，含產線+上傳綽綽有餘）。
 $attemptTimeoutSec = if ($env:AYUAN_ATTEMPT_TIMEOUT_SEC) { [int]$env:AYUAN_ATTEMPT_TIMEOUT_SEC } else { 3000 }
-# 週日實測要問 AI、字卡 8~12 張，放寬到 1650 秒；2 次嘗試＋間隔仍要塞進排程的 1 小時執行上限（PT1H）。
+# 週日實測要問 AI、字卡 12~16 張，放寬到 1650 秒；2 次嘗試＋間隔仍要塞進排程的 1 小時執行上限（PT1H）。
 if ($env:VIDEO_VERTICAL -eq '0' -and -not $env:AYUAN_ATTEMPT_TIMEOUT_SEC) { $attemptTimeoutSec = 3300 }
 # 解析 claude 執行檔：npm 安裝時是 claude.ps1（外部腳本），需用 powershell -File 啟動才能 PassThru 控制與逾時強殺。
 $claudeCmd = Get-Command claude -ErrorAction SilentlyContinue
