@@ -197,14 +197,20 @@ def main():
     bgm = find_bgm()
     if bgm:
         duck = os.environ.get("AYUAN_BGM_DUCK", "1") != "0"
-        vol = os.environ.get("AYUAN_BGM_VOLUME", "0.15" if duck else "0.12")
+        # 2026-12-09 金主：Shorts 配樂太大聲、旁白聽不清 → 直式片音量 0.15→0.07、閃避更深（手機喇叭小，人聲要更突出）。
+        if VERTICAL:
+            vol = os.environ.get("AYUAN_BGM_VOLUME", "0.07" if duck else "0.06")
+            ratio, thr, atk = 14, 0.01, 20
+        else:
+            vol = os.environ.get("AYUAN_BGM_VOLUME", "0.15" if duck else "0.12")
+            ratio, thr, atk = 8, 0.015, 30
         inputs += ["-stream_loop", "-1", "-i", os.path.abspath(bgm)]
         fade_st = max(0.0, total - 2.0)
         if duck:
             parts.append(
                 f"[{audio_idx}:a]asplit=2[an][sc];"
                 f"[{next_idx}:a]volume={vol},afade=t=out:st={fade_st:.2f}:d=2[am0];"
-                f"[am0][sc]sidechaincompress=threshold=0.015:ratio=8:attack=30:release=450[am];"
+                f"[am0][sc]sidechaincompress=threshold={thr}:ratio={ratio}:attack={atk}:release=450[am];"
                 f"[an][am]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[aout]"
             )
         else:
