@@ -86,6 +86,11 @@ if (-not (Wait-Network)) {
 "=== 同步記憶 (sync_memory) @ $(Get-Date -Format o) ===" | Add-Content $log
 python "pipeline\sync_memory.py" *>> $log
 
+# 阿遠小幫手（金主 2026-12-13 訂）：找出過去 30 天還沒發片的日子，寫 MISSING.md；
+# 有「新的」缺漏日才推播 ntfy＋桌面通知，讓金主決定要不要後補。失敗不擋心跳。
+"=== 缺片檢查 (missing_days) @ $(Get-Date -Format o) ===" | Add-Content $log
+try { python "pipeline\missing_days.py" --push *>> $log } catch { "missing_days 失敗（略過）：$($_.Exception.Message)" | Add-Content $log }
+
 # 先更新 edge-tts：微軟每隔幾個月改端點驗證，舊版會被 403 擋、整支靜默降級成機器音
 # （2026-10-13/14 就是這樣，7.2.8→7.3.1 才恢復）。上限 180 秒，失敗或卡住都不擋發片。
 "=== 更新 edge-tts @ $(Get-Date -Format o) ===" | Add-Content $log
