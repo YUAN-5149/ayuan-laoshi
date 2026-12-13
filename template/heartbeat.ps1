@@ -3,8 +3,13 @@
 
 Set-Location $PSScriptRoot
 New-Item -ItemType Directory -Force "logs" | Out-Null
-$today = Get-Date -Format 'yyyy-MM-dd'
-$log = "logs\heartbeat-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"
+# 後補發片（金主 2026-12-13 訂）：設 AYUAN_BACKFILL_DATE=yyyy-MM-dd 就把「今天」當成那一天來做
+# （單元依那天的星期、output 資料夾與 PUBLISHED 標記用那天），選題仍以現在最新的為準。
+$RunDate = Get-Date
+$IsBackfill = $false
+if ($env:AYUAN_BACKFILL_DATE) { $RunDate = [datetime]::ParseExact($env:AYUAN_BACKFILL_DATE, 'yyyy-MM-dd', $null); $IsBackfill = $true }
+$today = $RunDate.ToString('yyyy-MM-dd')
+$log = "logs\heartbeat-$(Get-Date -Format 'yyyyMMdd-HHmmss')$(if ($IsBackfill) { '-backfill-' + $RunDate.ToString('yyyyMMdd') }).log"
 
 # 失敗告警：本機桌面通知 + 遠端推播（ntfy.sh，手機/桌面 App 收得到）。
 # 推播主題來源優先序：環境變數 AYUAN_NTFY_TOPIC > pipeline\ntfy_topic.txt（本機、不進 git）。
@@ -212,7 +217,7 @@ if (-not $env:YT_PRIVACY) {
 # 平日出直式 Shorts；指定的「長片日」(預設週日 Sunday) 出橫式 16:9 深入長片。
 # 想改長片日：設環境變數 AYUAN_LONG_DAY（英文星期，如 Saturday）；想全 Shorts 設成不存在的值（如 None）。
 $LongDay = if ($env:AYUAN_LONG_DAY) { $env:AYUAN_LONG_DAY } else { 'Sunday' }
-if ((Get-Date).DayOfWeek.ToString() -eq $LongDay) {
+if ($RunDate.DayOfWeek.ToString() -eq $LongDay) {
     $env:VIDEO_VERTICAL = '0'
     # 2026-10-24 金主明確指定恢復週日橫式長片：Agent 曾依舊數據自行改成直式 Shorts，現在不准覆蓋。
     $FormatHint = '長片（橫式 16:9、阿遠實測、目標約 3 分鐘（170~200 秒、最長不超過 4 分鐘）、字卡 12~16 張、腳本約 750~900 字、每 2~3 張一個笑點，學「蝦說 AI」的「是真的嗎？我實測 N 次」手法）。【金主 2026-10-24 明確指定】今天一定要做橫式長片，不可自行改成直式 Shorts，MEMORY 裡「橫式長片已死」的舊結論不適用於今天'
@@ -229,9 +234,9 @@ if ((Get-Date).DayOfWeek.ToString() -eq $LongDay) {
 # 且工作區有 SERIES.md（系列規劃書：定位、內容型態、選題順序、已講清單、SEO 規則）。
 # 未設變數或找不到 SERIES.md 就完全不影響原本流程。
 $SeriesDays = if ($env:AYUAN_SERIES_DAYS) { ($env:AYUAN_SERIES_DAYS -split ',') | ForEach-Object { $_.Trim() } } else { @() }
-$IsSeriesDay = ((Get-Date).DayOfWeek.ToString() -in $SeriesDays) -and (Test-Path "SERIES.md")
+$IsSeriesDay = ($RunDate.DayOfWeek.ToString() -in $SeriesDays) -and (Test-Path "SERIES.md")
 if ($IsSeriesDay) {
-    "SERIES=ON（今天 $((Get-Date).DayOfWeek) 是系列日，將依 SERIES.md 選題）" | Add-Content $log
+    "SERIES=ON（今天 $($RunDate.DayOfWeek) 是系列日，將依 SERIES.md 選題）" | Add-Content $log
 } elseif ($SeriesDays.Count -gt 0) {
     "SERIES=off（系列日設定=$($SeriesDays -join '/')，今天不是）" | Add-Content $log
 }
@@ -240,8 +245,8 @@ if ($IsSeriesDay) {
 # 指定星期介紹一個 GitHub ≥1000 星、未介紹過的開源專案，規則在工作區 GITHUB.md。
 # 改日子設 AYUAN_GITHUB_DAY（英文星期）；設成不存在的值（如 None）或刪掉 GITHUB.md 即停用。系列日優先。
 $GithubDay = if ($env:AYUAN_GITHUB_DAY) { $env:AYUAN_GITHUB_DAY } else { 'Saturday' }
-$IsGithubDay = (-not $IsSeriesDay) -and ((Get-Date).DayOfWeek.ToString() -eq $GithubDay) -and (Test-Path "GITHUB.md")
-if ($IsGithubDay) { "GITHUB=ON（今天 $((Get-Date).DayOfWeek) 是 GitHub 日，將依 GITHUB.md 選專案）" | Add-Content $log }
+$IsGithubDay = (-not $IsSeriesDay) -and ($RunDate.DayOfWeek.ToString() -eq $GithubDay) -and (Test-Path "GITHUB.md")
+if ($IsGithubDay) { "GITHUB=ON（今天 $($RunDate.DayOfWeek) 是 GitHub 日，將依 GITHUB.md 選專案）" | Add-Content $log }
 # 系列片與 GitHub 片的長度與一般 Shorts 相同（60~90 秒），沿用上面的 FormatHint。
 
 # ---- 固定單元（金主 2026-11-09 訂，對標「蝦說 AI」改版）：週一四五新聞、週三防災、週日阿遠實測 ----
@@ -250,7 +255,7 @@ if ($IsGithubDay) { "GITHUB=ON（今天 $((Get-Date).DayOfWeek) 是 GitHub 日�
 # 改日子：AYUAN_NEWS_DAY（逗號分隔，預設 Monday,Thursday,Friday）、AYUAN_FIRE_DAY（預設 Wednesday）；實測跟著長片日 AYUAN_LONG_DAY。
 $programHint = ""
 if ((Test-Path "PROGRAMS.md") -and -not $IsSeriesDay -and -not $IsGithubDay) {
-    $dow = (Get-Date).DayOfWeek.ToString()
+    $dow = $RunDate.DayOfWeek.ToString()
     $NewsDays = (($(if ($env:AYUAN_NEWS_DAY) { $env:AYUAN_NEWS_DAY } else { 'Monday,Thursday,Friday' })) -split ',') | ForEach-Object { $_.Trim() }
     $FireDay = if ($env:AYUAN_FIRE_DAY) { $env:AYUAN_FIRE_DAY } else { 'Wednesday' }
     if ($dow -in $NewsDays) {
@@ -258,7 +263,7 @@ if ((Test-Path "PROGRAMS.md") -and -not $IsSeriesDay -and -not $IsGithubDay) {
     } elseif ($dow -eq $FireDay) {
         $programHint = "【最優先·今天是週三 AI × 防災】動手前先讀 PROGRAMS.md 的「週三【AI × 防災】」段，**嚴守防災內容紅線**：所有防災／逃生／急救建議必須對照消防署或縣市消防局等官方資料、描述第一行附官方來源，查不到官方依據的不講，AI 說法與官方不同時以官方為準；可用 python pipeline\ask_ai.py 實際問 AI；播放清單「AI × 防災」；**不要用 MEMORY.md 的一般待發題庫**；發完補進 PROGRAMS.md 已做清單。 "
     } elseif ($dow -eq $LongDay) {
-        $wk = [Globalization.CultureInfo]::InvariantCulture.Calendar.GetWeekOfYear((Get-Date), [Globalization.CalendarWeekRule]::FirstFourDayWeek, [DayOfWeek]::Monday)
+        $wk = [Globalization.CultureInfo]::InvariantCulture.Calendar.GetWeekOfYear($RunDate, [Globalization.CalendarWeekRule]::FirstFourDayWeek, [DayOfWeek]::Monday)
         $kind = if ($wk % 2 -eq 1) { '防災實測（嚴守 PROGRAMS.md 週三段的防災內容紅線）' } else { '一般 AI 實測' }
         $programHint = "【最優先·今天是週日阿遠實測，本週＝$kind】這不是講解片，是阿遠真的去測 AI 的實驗片。動手前先讀 PROGRAMS.md 的「週日【阿遠實測】」段：設計一個可測的問題、用 python pipeline\ask_ai.py ask 實際問 ChatGPT 與 Claude（原文存檔，引用不可改寫）、有根據地評分、對話截圖卡放進字卡、阿遠插圖至少 2 張、播放清單「阿遠實測」；**不要用 MEMORY.md 的一般待發題庫**；發完補進 PROGRAMS.md 已做清單。 "
     }
@@ -278,7 +283,12 @@ if ($env:VIDEO_VERTICAL -eq '0' -and -not $env:AYUAN_ATTEMPT_TIMEOUT_SEC) { $att
 $claudeCmd = Get-Command claude -ErrorAction SilentlyContinue
 $seriesHint = if ($IsSeriesDay) { "【最優先·今天是系列日】今天出的是 SERIES.md 指定的主題系列，不是一般科普題。動手前務必先完整讀過工作區的 SERIES.md，然後：依它的選題順序與已講清單挑題（**不要用 MEMORY.md 的一般待發題庫**）、照它指定的腳本型態寫、標題與描述套它的 SEO 規則、加它指定的播放清單、遵守它的內容準則；發完把本集補進 SERIES.md 的「已講考點」。 " } else { "" }
 if ($IsGithubDay) { $seriesHint = "【最優先·今天是 GitHub 日】今天介紹一個 GitHub 上 1000 顆星以上、還沒介紹過的開源專案，不是一般科普題。動手前務必先完整讀過工作區的 GITHUB.md，然後：用 python pipeline\github_repo.py search 找候選、定案前 python pipeline\github_repo.py check owner/repo 必須回 OK（**星數一律以工具查到的為準，不可憑印象**）、**不要用 MEMORY.md 的一般待發題庫**、照它的腳本型態與 SEO 規則寫、加「GitHub 寶藏專案」播放清單；發完把本集（含 github.com 網址）補進 GITHUB.md 的「已介紹專案」。 " }
-$prompt = "$seriesHint$programHint`n心跳：今天影片格式＝$FormatHint。請讀取 HEARTBEAT.md，依清單檢查並執行今天的工作；腳本長度與字卡張數要配合上述格式。【配音鐵則】narrate_slides.py 若印出 PARTIAL（exit 3）就立刻再執行同一指令直到印出 OK，絕對不要丟背景或說等通知就結束回合——回合一結束程序就被終止、今天就沒片。"
+$backfillHint = ""
+if ($IsBackfill) {
+    $wd = '日一二三四五六'[[int]$RunDate.DayOfWeek]
+    $backfillHint = "【後補發片·金主 2026-12-13 指示】這支是補 $today（星期$wd）當天缺的片，照那天的單元與格式做。**output 資料夾用 output\$($RunDate.ToString('yyyyMMdd'))**；寫進 MEMORY.md 那一行的日期與發布標記一律用 $today（<!-- PUBLISHED:$today -->），行內註明「$(Get-Date -Format 'yyyy-MM-dd') 後補」。選題、新聞、GitHub 星數都以『現在』最新、還沒做過的為準，不要回頭找當天的舊新聞；片中不要說今天是 $today。 "
+}
+$prompt = "$backfillHint$seriesHint$programHint`n心跳：今天影片格式＝$FormatHint。請讀取 HEARTBEAT.md，依清單檢查並執行今天的工作；腳本長度與字卡張數要配合上述格式。【配音鐵則】narrate_slides.py 若印出 PARTIAL（exit 3）就立刻再執行同一指令直到印出 OK，絕對不要丟背景或說等通知就結束回合——回合一結束程序就被終止、今天就沒片。"
 # 2026-11-20 修：Windows PowerShell 5.1 的 Start-Process -ArgumentList 不會替含空白的參數加引號，
 # 整段提示詞在第一個空白就被切斷，Agent 只收到「【最優先·今天是」幾個字（11-20 因此沒發片）。
 # 這裡自己包成一個帶引號的參數（依 Windows 命令列規則跳脫 " 與結尾反斜線）。
