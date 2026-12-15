@@ -15,6 +15,7 @@ r"""「阿遠實測」用：把同一個問題丟給多個 AI，存下原文答�
 import glob
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -40,6 +41,20 @@ def find_codex():
     return cands[0] if cands else "codex"
 
 
+def gpt_model():
+    """ChatGPT 端一律用最新模型（金主 2026-12-15 要求）：AYUAN_GPT_MODEL > ~/.codex/config.toml 的 model。"""
+    m = os.environ.get("AYUAN_GPT_MODEL")
+    if m:
+        return m
+    cfg = os.path.join(os.path.expanduser("~"), ".codex", "config.toml")
+    if os.path.exists(cfg):
+        for line in open(cfg, encoding="utf-8", errors="replace"):
+            mm = re.match(r'\s*model\s*=\s*"([^"]+)"', line)
+            if mm:
+                return mm.group(1)
+    return ""
+
+
 def ask_gpt(question):
     work = tempfile.mkdtemp()
     out = os.path.join(work, "last.txt")
@@ -48,6 +63,8 @@ def ask_gpt(question):
         f.write(question)
     args = [find_codex(), "exec", "-s", "read-only", "-C", work, "-", "--skip-git-repo-check",
             "--ignore-user-config", "--output-last-message", out]
+    if gpt_model():
+        args += ["-m", gpt_model()]
     with open(qf, encoding="utf-8") as fin:  # stdin 一定要給到 EOF，否則 codex 會卡住
         subprocess.run(args, stdin=fin, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                        timeout=TIMEOUT, check=False)
@@ -144,7 +161,8 @@ def cmd_ask(qfile, outdir, models):
         except Exception as e:  # 單一模型失敗不擋其他
             summary[m] = f"FAIL {type(e).__name__}: {e}"
     with open(os.path.join(outdir, "summary.json"), "w", encoding="utf-8") as f:
-        json.dump({"question": question, "result": summary}, f, ensure_ascii=False, indent=1)
+        json.dump({"question": question, "result": summary,
+                   "models": {"gpt": gpt_model() or "codex 預設", "claude": "claude -p 預設（最新）"}}, f, ensure_ascii=False, indent=1)
     for m, s in summary.items():
         print(f"{m}: {s}")
     return 0 if any(s.startswith("OK") for s in summary.values()) else 1
