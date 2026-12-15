@@ -9,3 +9,7 @@ logs/
 assets/soundfonts/
 MISSING.md
 pipeline/missing_skip.txt
+factcheck.pending.json
+factcheck.prompt.txt
+factcheck.raw.txt
+factcheck.done

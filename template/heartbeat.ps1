@@ -276,9 +276,10 @@ $maxAttempts = 2
 # claude 子程序逾時上限：防止 CLI 卡死導致整個心跳無限阻塞——「卡住」是沒產出也沒告警的元兇
 # （2026-06-28 週日長片日就因 claude -p 無 timeout 卡死，整天沒發片也沒推播）。
 # 可用環境變數 AYUAN_ATTEMPT_TIMEOUT_SEC 覆蓋，預設 1500 秒（25 分鐘，含產線+上傳綽綽有餘）。
-$attemptTimeoutSec = if ($env:AYUAN_ATTEMPT_TIMEOUT_SEC) { [int]$env:AYUAN_ATTEMPT_TIMEOUT_SEC } else { 3000 }
+# 2026-12-16：加了上傳前事實查核（審稿員 10~20 分鐘，FAIL 還要改片重查），3000s 不夠 → 放寬到 4200s。
+$attemptTimeoutSec = if ($env:AYUAN_ATTEMPT_TIMEOUT_SEC) { [int]$env:AYUAN_ATTEMPT_TIMEOUT_SEC } else { 4200 }
 # 週日實測要問 AI、字卡 12~16 張，放寬到 1650 秒；2 次嘗試＋間隔仍要塞進排程的 1 小時執行上限（PT1H）。
-if ($env:VIDEO_VERTICAL -eq '0' -and -not $env:AYUAN_ATTEMPT_TIMEOUT_SEC) { $attemptTimeoutSec = 3300 }
+if ($env:VIDEO_VERTICAL -eq '0' -and -not $env:AYUAN_ATTEMPT_TIMEOUT_SEC) { $attemptTimeoutSec = 4500 }
 # 解析 claude 執行檔：npm 安裝時是 claude.ps1（外部腳本），需用 powershell -File 啟動才能 PassThru 控制與逾時強殺。
 $claudeCmd = Get-Command claude -ErrorAction SilentlyContinue
 $seriesHint = if ($IsSeriesDay) { "【最優先·今天是系列日】今天出的是 SERIES.md 指定的主題系列，不是一般科普題。動手前務必先完整讀過工作區的 SERIES.md，然後：依它的選題順序與已講清單挑題（**不要用 MEMORY.md 的一般待發題庫**）、照它指定的腳本型態寫、標題與描述套它的 SEO 規則、加它指定的播放清單、遵守它的內容準則；發完把本集補進 SERIES.md 的「已講考點」。 " } else { "" }
@@ -288,7 +289,7 @@ if ($IsBackfill) {
     $wd = '日一二三四五六'[[int]$RunDate.DayOfWeek]
     $backfillHint = "【後補發片·金主 2026-12-13 指示】這支是補 $today（星期$wd）當天缺的片，照那天的單元與格式做。**output 資料夾用 output\$($RunDate.ToString('yyyyMMdd'))**；寫進 MEMORY.md 那一行的日期與發布標記一律用 $today（<!-- PUBLISHED:$today -->），行內註明「$(Get-Date -Format 'yyyy-MM-dd') 後補」。選題、新聞、GitHub 星數都以『現在』最新、還沒做過的為準，不要回頭找當天的舊新聞；片中不要說今天是 $today。 "
 }
-$prompt = "$backfillHint$seriesHint$programHint`n心跳：今天影片格式＝$FormatHint。請讀取 HEARTBEAT.md，依清單檢查並執行今天的工作；腳本長度與字卡張數要配合上述格式。【配音鐵則】narrate_slides.py 若印出 PARTIAL（exit 3）就立刻再執行同一指令直到印出 OK，絕對不要丟背景或說等通知就結束回合——回合一結束程序就被終止、今天就沒片。"
+$prompt = "$backfillHint$seriesHint$programHint`n心跳：今天影片格式＝$FormatHint。請讀取 HEARTBEAT.md，依清單檢查並執行今天的工作；腳本長度與字卡張數要配合上述格式。【配音鐵則】narrate_slides.py 若印出 PARTIAL（exit 3）就立刻再執行同一指令直到印出 OK，絕對不要丟背景或說等通知就結束回合——回合一結束程序就被終止、今天就沒片。fact_check.py 印 PENDING（exit 4）也一樣，立刻再執行同一指令；它 PASS 才能上傳，FAIL 就照 factcheck.md 改完重做再查，不要換題重來。"
 # 2026-11-20 修：Windows PowerShell 5.1 的 Start-Process -ArgumentList 不會替含空白的參數加引號，
 # 整段提示詞在第一個空白就被切斷，Agent 只收到「【最優先·今天是」幾個字（11-20 因此沒發片）。
 # 這裡自己包成一個帶引號的參數（依 Windows 命令列規則跳脫 " 與結尾反斜線）。

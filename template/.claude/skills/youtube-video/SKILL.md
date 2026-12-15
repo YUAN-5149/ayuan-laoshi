@@ -107,6 +107,7 @@ python pipeline\make_thumbnail.py "吸睛標題|紅字強調詞" "一句副標" 
 ```powershell
 python pipeline\fact_check.py output\<日期> "影片標題" "影片描述"
 ```
+- 🔴 **查核要 10 分鐘以上，是分輪等的**（2026-12-16 起）：每次呼叫最多等 8 分鐘，印出 `FACTCHECK PENDING`（exit 4）代表審稿員還在查——**立刻再執行同一個指令**接著等（不會重查），重複到印出 PASS 或 FAIL。**前景執行、timeout 給 600000，絕不丟背景、絕不說「等通知」就結束回合**（12-16 就因丟背景、回合結束而整天沒片）。
 - 另開獨立審稿員上網逐條查：數字、日期、人名公司、**AI 模型名稱與版本**、「研究顯示」、官方建議、片中引用 AI 的話（對照 experiment 原文）。
 - 印 `FACTCHECK FAIL` → 照 `output\<日期>\factcheck.md` 把 WRONG / UNSOURCED 全改掉（改腳本→重配音→重做字幕與影片），再跑一次直到 `PASS`。查不到來源的就刪掉，不要硬留。
 - `upload_youtube.py` 沒看到 PASS（或腳本在查核後又改過）會直接拒絕上傳。

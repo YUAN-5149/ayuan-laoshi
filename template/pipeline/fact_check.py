@@ -11,19 +11,26 @@
 產出 output\\<日期>\\factcheck.json 與 factcheck.md。全部 OK 才 exit 0（PASS）；
 有 WRONG/UNSOURCED 就 exit 2（FAIL），要照 factcheck.md 改腳本、重配音重算圖，再跑一次。
 upload_youtube.py 會檢查 PASS 且比 segments.txt 新，否則拒絕上傳。
+
+2026-12-16 改成「分輪等待」：審稿員上網查常要 10 分鐘以上，超過 Bash 前景上限，
+發片 AI 就把它丟背景、回合結束、程序被終止，當天沒片。現在審稿員在獨立背景程序跑，
+每次呼叫最多等 WAIT 秒；還沒查完印 PENDING、exit 4 → **立刻再執行同一指令**接著等（不會重查）。
 """
 import datetime as dt
+import hashlib
 import glob
 import json
 import os
 import re
 import subprocess
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ask_ai import claude_env, gpt_model  # 沿用長效 token 的環境  # noqa: E402
 
-TIMEOUT = 900
+TIMEOUT = 1500   # 審稿員單次最長
+WAIT = 480       # 每次呼叫最多等多久（留在 Bash 10 分鐘上限內）
 
 PROMPT = """你是一位非常嚴格的事實查核編輯，替一個台灣 YouTube AI 科普頻道「阿遠老師」在上傳前把關。今天是 {today}。
 你的工作是找錯，不是稱讚。寧可多判 UNSOURCED，也不要放過一個沒有根據的說法。
@@ -88,17 +95,43 @@ def main():
     script = open(os.path.join(d, "segments.txt"), encoding="utf-8").read().strip()
     prompt = PROMPT.format(today=dt.date.today().isoformat(), gpt=gpt_model() or "（未知）", title=title, desc=desc,
                            script=script, ai=load_ai_answers(d))
-    exe = "claude.cmd" if os.name == "nt" else "claude"
-    r = subprocess.run([exe, "-p", "--output-format", "text", "--allowedTools", "WebSearch", "WebFetch"],
-                       input=prompt, text=True, encoding="utf-8", errors="replace",
-                       capture_output=True, timeout=TIMEOUT, env=claude_env())
-    if r.returncode != 0:
-        print("FACTCHECK ERROR: 審稿員執行失敗", r.stderr[-300:])
+    key = hashlib.sha1(prompt.encode("utf-8")).hexdigest()[:12]
+    pend_f = os.path.join(d, "factcheck.pending.json")
+    raw_f = os.path.join(d, "factcheck.raw.txt")
+    done_f = os.path.join(d, "factcheck.done")
+    pend = json.load(open(pend_f, encoding="utf-8")) if os.path.exists(pend_f) else {}
+    stale = time.time() - pend.get("started", 0) > TIMEOUT + 60
+    if pend.get("key") != key or stale or (os.path.exists(done_f) and pend.get("consumed")):
+        # 腳本變了、上一輪卡死、或上一輪結果已用過 → 開新的一輪審稿
+        for f in (raw_f, done_f):
+            if os.path.exists(f):
+                os.remove(f)
+        open(os.path.join(d, "factcheck.prompt.txt"), "w", encoding="utf-8").write(prompt)
+        flags = (subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP) if os.name == "nt" else 0
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "--worker", d], creationflags=flags,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         env=claude_env(), close_fds=True)
+        pend = {"key": key, "started": time.time()}
+        json.dump(pend, open(pend_f, "w", encoding="utf-8"))
+        print("FACTCHECK：審稿員已開始上網查證…")
+    t0 = time.time()
+    while not os.path.exists(done_f) and time.time() - t0 < WAIT:
+        time.sleep(5)
+    if not os.path.exists(done_f):
+        print(f"FACTCHECK PENDING：審稿員還在查（已 {int(time.time() - pend['started'])} 秒）。"
+              "請**立刻再執行同一個指令**接著等，不要丟背景、不要結束回合。")
+        return 4
+    rc = int(open(done_f).read().strip() or 3)
+    pend["consumed"] = True
+    json.dump(pend, open(pend_f, "w", encoding="utf-8"))
+    out = open(raw_f, encoding="utf-8", errors="replace").read() if os.path.exists(raw_f) else ""
+    if rc != 0:
+        print("FACTCHECK ERROR: 審稿員執行失敗（再執行一次同指令會重查）", out[-300:])
         return 3
     try:
-        res = extract_json(r.stdout)
+        res = extract_json(out)
     except Exception as e:
-        print("FACTCHECK ERROR:", e, r.stdout[-500:])
+        print("FACTCHECK ERROR:", e, out[-500:])
         return 3
     claims = res.get("claims", [])
     bad = [c for c in claims if c.get("status") != "OK"]
@@ -124,5 +157,24 @@ def main():
     return 0 if not bad else 2
 
 
+def worker(d):
+    """背景審稿程序：跑 claude -p，結果寫 factcheck.raw.txt，結束寫 factcheck.done（內容＝returncode）。"""
+    prompt = open(os.path.join(d, "factcheck.prompt.txt"), encoding="utf-8").read()
+    exe = "claude.cmd" if os.name == "nt" else "claude"
+    rc, out = 3, ""
+    try:
+        r = subprocess.run([exe, "-p", "--output-format", "text", "--allowedTools", "WebSearch", "WebFetch"],
+                           input=prompt, text=True, encoding="utf-8", errors="replace",
+                           capture_output=True, timeout=TIMEOUT, env=claude_env())
+        rc, out = r.returncode, r.stdout + ("\n" + r.stderr if r.returncode else "")
+    except Exception as e:
+        out = f"{type(e).__name__}: {e}"
+    open(os.path.join(d, "factcheck.raw.txt"), "w", encoding="utf-8").write(out)
+    open(os.path.join(d, "factcheck.done"), "w").write(str(rc))
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "--worker":
+        worker(sys.argv[2])
+        sys.exit(0)
     sys.exit(main())
