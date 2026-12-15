@@ -102,6 +102,16 @@ python pipeline\make_thumbnail.py "吸睛標題|紅字強調詞" "一句副標" 
 ```
 - 標題用｜分隔主標與要標紅的關鍵字（例：`什麼是 RAG？|RAG`）。
 
+
+### 上傳前：強制事實查核（金主 2026-12-15 訂，**不可跳過**）
+```powershell
+python pipeline\fact_check.py output\<日期> "影片標題" "影片描述"
+```
+- 另開獨立審稿員上網逐條查：數字、日期、人名公司、**AI 模型名稱與版本**、「研究顯示」、官方建議、片中引用 AI 的話（對照 experiment 原文）。
+- 印 `FACTCHECK FAIL` → 照 `output\<日期>\factcheck.md` 把 WRONG / UNSOURCED 全改掉（改腳本→重配音→重做字幕與影片），再跑一次直到 `PASS`。查不到來源的就刪掉，不要硬留。
+- `upload_youtube.py` 沒看到 PASS（或腳本在查核後又改過）會直接拒絕上傳。
+- 描述裡要附查核用到的主要來源網址。
+
 ### 8. 上傳 YouTube（含縮圖）
 ```
 python pipeline\upload_youtube.py output\<日期>\final.mp4 "影片標題" "影片描述" "tag1,tag2,..." output\<日期>\thumb.png

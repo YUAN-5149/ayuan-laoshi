@@ -11,6 +11,7 @@
 用法:
     python upload_youtube.py video.mp4 "影片標題" "影片描述" "tag1,tag2"
 """
+import json
 import os
 import re
 import sys
@@ -61,10 +62,29 @@ def build_metadata(title, desc, raw_tags):
     return desc, tags[:30]   # YouTube tags 上限約 500 字元，取前 30 個保險
 
 
+def factcheck_gate(video):
+    """上傳前強制事實查核（金主 2026-12-15 訂）：同資料夾要有 PASS 的 factcheck.json，且比 segments.txt 新。"""
+    if os.environ.get("AYUAN_SKIP_FACTCHECK") == "1":
+        print("⚠ 已用 AYUAN_SKIP_FACTCHECK=1 略過事實查核（只限金主同意的重傳）")
+        return
+    d = os.path.dirname(os.path.abspath(video))
+    fc, seg = os.path.join(d, "factcheck.json"), os.path.join(d, "segments.txt")
+    msg = ("請先跑 python pipeline\\fact_check.py " + d + ' "<標題>" "<描述>"，'
+           "照 factcheck.md 把 WRONG/UNSOURCED 全部改掉（改腳本→重配音→重算圖）直到 PASS 再上傳。")
+    if not os.path.exists(fc):
+        sys.exit("UPLOAD BLOCKED: 沒有事實查核結果。" + msg)
+    res = json.load(open(fc, encoding="utf-8"))
+    if res.get("verdict") != "PASS":
+        sys.exit("UPLOAD BLOCKED: 事實查核未通過。" + msg)
+    if os.path.exists(seg) and os.path.getmtime(seg) > os.path.getmtime(fc):
+        sys.exit("UPLOAD BLOCKED: 腳本在查核之後又改過，要重新查核。" + msg)
+
+
 def main():
     video, title, desc = sys.argv[1], sys.argv[2], sys.argv[3]
     raw_tags = sys.argv[4].split(",") if len(sys.argv) > 4 else []
     thumbnail = sys.argv[5] if len(sys.argv) > 5 else ""
+    factcheck_gate(video)
     desc, tags = build_metadata(title, desc, raw_tags)
 
     yt = build("youtube", "v3", credentials=get_credentials())
