@@ -103,6 +103,17 @@ python pipeline\make_thumbnail.py "吸睛標題|紅字強調詞" "一句副標" 
 - 標題用｜分隔主標與要標紅的關鍵字（例：`什麼是 RAG？|RAG`）。
 
 
+### 定標題前：查觀眾真的會搜的字（金主 2026-12-20 訂，必做）
+```powershell
+python pipeline\search_terms.py suggest "主題詞" "同義詞"      # 看 YouTube 搜尋框大家實際打什麼
+python pipeline\search_terms.py check "候選標題" output\<日期>  # 標題開頭有沒有人搜
+```
+- **標題最前面放觀眾實際會打的搜尋詞**（例：大家搜「RAG 是什麼」，不搜「什麼是 RAG」；搜「瓦斯漏氣怎麼辦」）。勾子、笑點放在搜尋詞後面。
+- `check` 印 `CHECK WARN`（exit 2）＝開頭沒人這樣搜，或搜的人其實要聽歌／看劇／玩遊戲 → 照建議換開頭再 check，直到 `CHECK OK`。
+- 配音用的拆字（「A I」「Chat G P T」）**不要放進標題**，標題一律寫 AI、ChatGPT。
+- 勾子必須是影片真的有講的，標題不能騙點擊。
+- 系列片固定格式，讓觀眾一眼認出同系列。
+
 ### 上傳前：強制事實查核（金主 2026-12-15 訂，**不可跳過**）
 ```powershell
 python pipeline\fact_check.py output\<日期> "影片標題" "影片描述"

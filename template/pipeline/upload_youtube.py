@@ -80,8 +80,16 @@ def factcheck_gate(video):
         sys.exit("UPLOAD BLOCKED: 腳本在查核之後又改過，要重新查核。" + msg)
 
 
+def unspace(text):
+    """配音用的拆字寫法（A I、Chat G P T、C O）不能進標題/描述：搜尋的人打的是 AI、ChatGPT。
+    2026-12-20 查到頻道 173 支裡 87 支標題是「A I」，搜「AI」的人比較難找到。"""
+    import re
+    text = re.sub(r"(?<=\b[A-Za-z]) (?=[A-Za-z]\b)", "", text)
+    return re.sub(r"\bChat ?GPT\b", "ChatGPT", text, flags=re.I)
+
+
 def main():
-    video, title, desc = sys.argv[1], sys.argv[2], sys.argv[3]
+    video, title, desc = sys.argv[1], unspace(sys.argv[2]), unspace(sys.argv[3])
     raw_tags = sys.argv[4].split(",") if len(sys.argv) > 4 else []
     thumbnail = sys.argv[5] if len(sys.argv) > 5 else ""
     factcheck_gate(video)
