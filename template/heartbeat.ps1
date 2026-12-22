@@ -96,6 +96,10 @@ python "pipeline\sync_memory.py" *>> $log
 "=== 缺片檢查 (missing_days) @ $(Get-Date -Format o) ===" | Add-Content $log
 try { python "pipeline\missing_days.py" --push *>> $log } catch { "missing_days 失敗（略過）：$($_.Exception.Message)" | Add-Content $log }
 
+# 2026-12-22 金主訂：每日留存報表 RETENTION.md（觀眾在哪一段走掉），寫腳本開場時參考
+"=== 留存報表 (retention_report) @ $(Get-Date -Format o) ===" | Add-Content $log
+try { python "pipeline\retention_report.py" *>> $log } catch { "retention_report 失敗（略過）：$($_.Exception.Message)" | Add-Content $log }
+
 # 先更新 edge-tts：微軟每隔幾個月改端點驗證，舊版會被 403 擋、整支靜默降級成機器音
 # （2026-10-13/14 就是這樣，7.2.8→7.3.1 才恢復）。上限 180 秒，失敗或卡住都不擋發片。
 "=== 更新 edge-tts @ $(Get-Date -Format o) ===" | Add-Content $log
