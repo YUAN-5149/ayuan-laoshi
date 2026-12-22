@@ -286,6 +286,12 @@ $attemptTimeoutSec = if ($env:AYUAN_ATTEMPT_TIMEOUT_SEC) { [int]$env:AYUAN_ATTEM
 if ($env:VIDEO_VERTICAL -eq '0' -and -not $env:AYUAN_ATTEMPT_TIMEOUT_SEC) { $attemptTimeoutSec = 4500 }
 # 解析 claude 執行檔：npm 安裝時是 claude.ps1（外部腳本），需用 powershell -File 啟動才能 PassThru 控制與逾時強殺。
 $claudeCmd = Get-Command claude -ErrorAction SilentlyContinue
+# 2026-12-22 金主指定用 Opus 5.6：型號寫在 pipeline\claude_model.txt（換模型只改這個檔）。
+# 不帶 --model 時 CLI 預設實測是 claude-sonnet-4-6。
+$claudeModel = $env:AYUAN_CLAUDE_MODEL
+if (-not $claudeModel -and (Test-Path 'pipeline\claude_model.txt')) { $claudeModel = "$(Get-Content 'pipeline\claude_model.txt' -TotalCount 1)".Trim() }
+$modelArgs = if ($claudeModel) { @('--model', $claudeModel) } else { @() }
+"MODEL=$(if ($claudeModel) { $claudeModel } else { 'CLI 預設' })" | Add-Content $log
 $seriesHint = if ($IsSeriesDay) { "【最優先·今天是系列日】今天出的是 SERIES.md 指定的主題系列，不是一般科普題。動手前務必先完整讀過工作區的 SERIES.md，然後：依它的選題順序與已講清單挑題（**不要用 MEMORY.md 的一般待發題庫**）、照它指定的腳本型態寫、標題與描述套它的 SEO 規則、加它指定的播放清單、遵守它的內容準則；發完把本集補進 SERIES.md 的「已講考點」。 " } else { "" }
 if ($IsGithubDay) { $seriesHint = "【最優先·今天是 GitHub 日】今天介紹一個 GitHub 上 1000 顆星以上、還沒介紹過的開源專案，不是一般科普題。動手前務必先完整讀過工作區的 GITHUB.md，然後：用 python pipeline\github_repo.py search 找候選、定案前 python pipeline\github_repo.py check owner/repo 必須回 OK（**星數一律以工具查到的為準，不可憑印象**）、**不要用 MEMORY.md 的一般待發題庫**、照它的腳本型態與 SEO 規則寫、加「GitHub 寶藏專案」播放清單；發完把本集（含 github.com 網址）補進 GITHUB.md 的「已介紹專案」。 " }
 $backfillHint = ""
@@ -307,11 +313,11 @@ for ($i = 1; $i -le $maxAttempts; $i++) {
     # 風險已透過限縮工作目錄與 SOP 控制，勿在其他目錄使用此旗標。
     $outTmp = "logs\attempt-$i.out"; $errTmp = "logs\attempt-$i.err"
     if ($claudeCmd -and $claudeCmd.CommandType -eq 'ExternalScript') {
-        $startArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $claudeCmd.Source, '-p', $promptArg, '--dangerously-skip-permissions')
+        $startArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $claudeCmd.Source, '-p', $promptArg, '--dangerously-skip-permissions') + $modelArgs
         $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $startArgs -NoNewWindow -PassThru -RedirectStandardOutput $outTmp -RedirectStandardError $errTmp
     } else {
         $exe = if ($claudeCmd) { $claudeCmd.Source } else { 'claude' }
-        $proc = Start-Process -FilePath $exe -ArgumentList @('-p', $promptArg, '--dangerously-skip-permissions') -NoNewWindow -PassThru -RedirectStandardOutput $outTmp -RedirectStandardError $errTmp
+        $proc = Start-Process -FilePath $exe -ArgumentList (@('-p', $promptArg, '--dangerously-skip-permissions') + $modelArgs) -NoNewWindow -PassThru -RedirectStandardOutput $outTmp -RedirectStandardError $errTmp
     }
 
     $proc | Wait-Process -Timeout $attemptTimeoutSec -ErrorAction SilentlyContinue

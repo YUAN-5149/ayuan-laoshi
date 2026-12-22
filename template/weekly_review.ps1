@@ -43,15 +43,21 @@ python "pipeline\fetch_analytics.py" *>> $log
 $attemptTimeoutSec = if ($env:AYUAN_ATTEMPT_TIMEOUT_SEC) { [int]$env:AYUAN_ATTEMPT_TIMEOUT_SEC } else { 1500 }
 $claudeCmd = Get-Command claude -ErrorAction SilentlyContinue
 $prompt = "週復盤：請讀取 WEEKLY_REVIEW.md，依清單用本週數據檢視爆款/冷門、歸納有效模式，並回寫 MEMORY.md 的選題題庫與下次改進方向。只做分析與更新記憶，不要發片或上傳。"
+# PS 5.1 的 Start-Process 不會替含空白的參數加引號，提示詞會被切斷（同心跳 11-20 的修正），自己包引號。
+$promptArg = '"' + $prompt + '"'
+# 型號由 pipeline\claude_model.txt 指定（金主 2026-12-22 指定 Opus 5.6）
+$claudeModel = $env:AYUAN_CLAUDE_MODEL
+if (-not $claudeModel -and (Test-Path 'pipeline\claude_model.txt')) { $claudeModel = "$(Get-Content 'pipeline\claude_model.txt' -TotalCount 1)".Trim() }
+$modelArgs = if ($claudeModel) { @('--model', $claudeModel) } else { @() }
 
 "=== 喚醒 claude 復盤 @ $(Get-Date -Format o)（逾時上限 ${attemptTimeoutSec}s）===" | Add-Content $log
 $outTmp = "logs\weekly.out"; $errTmp = "logs\weekly.err"
 if ($claudeCmd -and $claudeCmd.CommandType -eq 'ExternalScript') {
-    $startArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $claudeCmd.Source, '-p', $prompt, '--dangerously-skip-permissions')
+    $startArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $claudeCmd.Source, '-p', $promptArg, '--dangerously-skip-permissions') + $modelArgs
     $proc = Start-Process -FilePath 'powershell.exe' -ArgumentList $startArgs -NoNewWindow -PassThru -RedirectStandardOutput $outTmp -RedirectStandardError $errTmp
 } else {
     $exe = if ($claudeCmd) { $claudeCmd.Source } else { 'claude' }
-    $proc = Start-Process -FilePath $exe -ArgumentList @('-p', $prompt, '--dangerously-skip-permissions') -NoNewWindow -PassThru -RedirectStandardOutput $outTmp -RedirectStandardError $errTmp
+    $proc = Start-Process -FilePath $exe -ArgumentList (@('-p', $promptArg, '--dangerously-skip-permissions') + $modelArgs) -NoNewWindow -PassThru -RedirectStandardOutput $outTmp -RedirectStandardError $errTmp
 }
 $proc | Wait-Process -Timeout $attemptTimeoutSec -ErrorAction SilentlyContinue
 if (-not $proc.HasExited) {

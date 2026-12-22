@@ -27,7 +27,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ask_ai import claude_env, gpt_model  # 沿用長效 token 的環境  # noqa: E402
+from ask_ai import claude_env, claude_model, claude_model_args, gpt_model  # 沿用長效 token 的環境  # noqa: E402
 
 TIMEOUT = 1500   # 審稿員單次最長
 WAIT = 480       # 每次呼叫最多等多久（留在 Bash 10 分鐘上限內）
@@ -47,7 +47,7 @@ PROMPT = """你是一位非常嚴格的事實查核編輯，替一個台灣 YouT
 1. 說「AI 說了／沒說…」的，**只能**對照下面附的 AI 原文逐字比對：原文沒有就是 WRONG；原文有提到但片中說沒提，也是 WRONG。
 2. 其他說法，用網路搜尋找原始來源（官方網站、原始論文、公司公告、主要媒體）。找到且內容一致＝OK，並附網址；
    內容不一致（數字、年份、範圍、情境不同）＝WRONG；找不到可靠來源＝UNSOURCED。
-3. AI 模型名稱：查 {today} 當天各家官方的最新型號（參考：本頻道實測用的 ChatGPT 實際型號是 {gpt}，這是本機驗證過可用的最新 GPT）。不存在的型號、早已過時卻被當成現在的例子＝WRONG。
+3. AI 模型名稱：查 {today} 當天各家官方的最新型號（參考：本頻道實測用的 ChatGPT 實際型號是 {gpt}、Claude 實際型號是 {claude}，都是本機驗證過可用的）。不存在的型號、早已過時卻被當成現在的例子＝WRONG。
 4. 純比喻、個人感想、笑點、明顯的誇飾玩笑不用查，不要列。
 5. 防災內容以內政部消防署、各縣市消防局、衛福部、中央氣象署等官方資料為準。
 
@@ -93,7 +93,7 @@ def main():
     title = sys.argv[2] if len(sys.argv) > 2 else ""
     desc = sys.argv[3] if len(sys.argv) > 3 else ""
     script = open(os.path.join(d, "segments.txt"), encoding="utf-8").read().strip()
-    prompt = PROMPT.format(today=dt.date.today().isoformat(), gpt=gpt_model() or "（未知）", title=title, desc=desc,
+    prompt = PROMPT.format(today=dt.date.today().isoformat(), gpt=gpt_model() or "（未知）", claude=claude_model() or "（未知）", title=title, desc=desc,
                            script=script, ai=load_ai_answers(d))
     key = hashlib.sha1(prompt.encode("utf-8")).hexdigest()[:12]
     pend_f = os.path.join(d, "factcheck.pending.json")
@@ -163,7 +163,7 @@ def worker(d):
     exe = "claude.cmd" if os.name == "nt" else "claude"
     rc, out = 3, ""
     try:
-        r = subprocess.run([exe, "-p", "--output-format", "text", "--allowedTools", "WebSearch", "WebFetch"],
+        r = subprocess.run([exe, "-p", *claude_model_args(), "--output-format", "text", "--allowedTools", "WebSearch", "WebFetch"],
                            input=prompt, text=True, encoding="utf-8", errors="replace",
                            capture_output=True, timeout=TIMEOUT, env=claude_env())
         rc, out = r.returncode, r.stdout + ("\n" + r.stderr if r.returncode else "")

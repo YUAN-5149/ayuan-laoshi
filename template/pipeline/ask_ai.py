@@ -74,6 +74,20 @@ def ask_gpt(question):
         return f.read().strip()
 
 
+def claude_model():
+    """Claude 端型號（金主 2026-12-22 指定 Opus 5.6）：AYUAN_CLAUDE_MODEL > pipeline/claude_model.txt。
+    一定要明確指定：不帶 --model 時 CLI 預設實測是 claude-sonnet-4-6，不是最新。"""
+    m = os.environ.get("AYUAN_CLAUDE_MODEL")
+    if m:
+        return m.strip()
+    f = os.path.join(os.path.dirname(os.path.abspath(__file__)), "claude_model.txt")
+    return open(f, encoding="utf-8-sig").read().strip() if os.path.exists(f) else ""
+
+
+def claude_model_args():
+    return ["--model", claude_model()] if claude_model() else []
+
+
 def claude_env():
     """長效 token 存在使用者層環境變數；從舊程序叫起時繼承不到（會 401），直接從登錄檔補讀。"""
     env = dict(os.environ)
@@ -90,7 +104,7 @@ def claude_env():
 def ask_claude(question):
     # 純問答：不給 --dangerously-skip-permissions，模型想用工具也拿不到權限，只會用文字回答。
     exe = "claude.cmd" if os.name == "nt" else "claude"
-    r = subprocess.run([exe, "-p", "--output-format", "text"], input=question, text=True,
+    r = subprocess.run([exe, "-p", *claude_model_args(), "--output-format", "text"], input=question, text=True,
                        encoding="utf-8", capture_output=True, timeout=TIMEOUT, check=False,
                        env=claude_env())
     if r.returncode != 0 or not r.stdout.strip():
@@ -162,7 +176,7 @@ def cmd_ask(qfile, outdir, models):
             summary[m] = f"FAIL {type(e).__name__}: {e}"
     with open(os.path.join(outdir, "summary.json"), "w", encoding="utf-8") as f:
         json.dump({"question": question, "result": summary,
-                   "models": {"gpt": gpt_model() or "codex 預設", "claude": "claude -p 預設（最新）"}}, f, ensure_ascii=False, indent=1)
+                   "models": {"gpt": gpt_model() or "codex 預設", "claude": claude_model() or "claude CLI 預設（未指定）"}}, f, ensure_ascii=False, indent=1)
     for m, s in summary.items():
         print(f"{m}: {s}")
     return 0 if any(s.startswith("OK") for s in summary.values()) else 1

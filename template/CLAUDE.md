@@ -57,6 +57,7 @@
 - 舉例優先用各家**現在的旗艦**；要講舊模型就明講「以前的」。
 - 「研究顯示／統計指出」後面一定要有查得到的出處（描述附網址）；查不到就不講。
 - 實測用的 ChatGPT 是 `ask_ai.py` 走 Codex，自動用 `~/.codex/config.toml` 設定的最新模型（2026-12-15 是 gpt-6.3-astra），實際型號記在 `experiment\…\summary.json`；片中提到「我問了 ChatGPT」可照實寫出型號。
+- 發片、實測、事實查核用的 Claude 由 `pipeline/claude_model.txt` 指定（金主 2026-12-22 指定 claude-opus-5-6）；片中要講 Claude 型號以 `summary.json` 的 `models` 為準。12-22 以前的實測沒有指定型號，不可回頭說是用 Opus 測的。
 
 ## 選題優先序（從數據學到的）
 觀看量由「主題吸引力」決定：觀眾親身有感的題（顯卡、Context Window）電爆純抽象題（Embedding 只有個位數觀看）。每天選題照這順序：
