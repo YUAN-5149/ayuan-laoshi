@@ -98,7 +98,7 @@ python pipeline\make_anim.py "<draw-gpt 回傳的 path>" "output\<日期>\illust
 3. **一張圖最多 1 位配角**（搜救隊員＋搜救犬算一組）。
 4. 依劇情挑人，**沒有適合的情境就不要硬塞**。只用下表的角色；資產包裡的「紅色消防員_造型提案」「女性紅色制服消防員_造型提案」是舊版草稿（已被紅色制服男女定稿取代），**不要用**。
 5. **配角要輪流用**（2026-12-23 加，金主：資產包「你都可以使用」）：選配角前先讀 `_style\cast\USED.md`，**最近 3 支用過的角色先不選**，優先挑情境搭得上、最久沒出場的。12 月前 23 天幾乎都是紅制服男女，EMT／救生隊員／搜救隊員／搜救犬一次都沒用到。
-   - 換個比喻就能帶進來：查資料、找檔案、抓錯 → 搜救隊員＋犬；健康、受傷、急救、「AI 出包要搶救」→ EMT；水、溺水、「快被資訊淹沒」→ 救生隊員；比賽結果、規定、正式宣布 → 白制服或戴帽版。
+   - 換個比喻就能帶進來：查資料、找檔案、抓錯 → 搜救隊員＋犬；健康、受傷、急救、「AI 出包要搶救」→ 新式救護員男／女或 EMT（三位輪流）；水、溺水、「快被資訊淹沒」→ 救生隊員；比賽結果、規定、正式宣布 → 白制服或戴帽版。
    - 仍以劇情為準：都搭不上才用紅制服男女，不要為了輪替硬塞。防災片的配角要符合真實分工（例如急救找 EMT），不要讓角色做不屬於他的事。
    - 影片做完在 `USED.md` 最後加一行：`日期 | pair 檔名 | 用在哪一段`（沒用配角就寫「無」；檔案不存在就新建）。
 
@@ -111,6 +111,9 @@ python pipeline\make_anim.py "<draw-gpt 回傳的 path>" "output\<日期>\illust
 | `_style\cast\pair_red_f_cap.jpg` | 女性紅色制服消防員（戴帽） | 正式場合、講師、宣導、評審 | same as above plus a dark grey service cap with gold emblem |
 | `_style\cast\pair_emt.jpg` | 男性 EMT 緊急救護技術員（2026-11-09 定稿，有四面轉面圖） | 醫療、健康、急救、AI 看病／AI 醫療建議、「找真正的專業人員」 | the chibi male EMT with short black hair, red short-sleeve duty shirt under a fluorescent yellow medical response vest with red-and-silver checker reflective bands, dark navy trousers, black shoes |
 | `_style\cast\pair_white_m.jpg` | 白色制服消防員・男（2026-11-09 定稿，有四面轉面圖） | 正式場合、典禮、頒獎、主管、評審、行政文書 | the chibi male firefighter with short black hair, white short-sleeve collared uniform shirt with two chest pockets and a small red chest badge, dark navy trousers, black belt with silver buckle, black leather shoes |
+| `_style\cast\pair_work_m.jpg` | 新式消防工作服・男（2026-12-23 新增，深灰工作服＋工作帽，一線三星） | 同事、日常勤務、裝備檢查、一起看電腦、討論（可取代紅制服男） | the chibi male firefighter with short black hair, charcoal low-crown cap with gold phoenix emblem, two orange stripes and silver-white brim edge, charcoal and black short-sleeve zip-front work shirt with orange-red side stripes, small red rank badge, black quick-release belt, charcoal cargo trousers with orange-red pocket piping, black shoes |
+| `_style\cast\pair_medic_m.jpg` | 新式救護員・男（2026-12-23 新增，橘紅連帽外套＋工作帽） | 醫療、健康、急救、救護車、AI 醫療建議 | the chibi male paramedic with short black hair, charcoal low-crown cap with gold phoenix emblem, two orange stripes and silver brim edge, bright red-orange hooded jacket (hood down) with silver reflective stripes and black yoke, dark grey cargo trousers with orange-edged pockets, black shoes |
+| `_style\cast\pair_medic_f.jpg` | 新式救護員・女（2026-12-23 新增，同款外套、齊下巴短髮） | 同上；健康衛教、關心、提問的人 | the chibi female paramedic with chin-length black bob hair and small eyelashes, charcoal low-crown cap with gold phoenix emblem, two orange stripes and silver brim edge, bright red-orange hooded jacket (hood down) with silver reflective stripes and black yoke, dark grey cargo trousers with orange-edged pockets, black shoes |
 | `_style\cast\pair_lifeguard.jpg` | 救生隊員 | 水、游泳、救溺、「被救起來」的比喻 | the chibi lifeguard rescuer with a yellow rescue helmet, blue uniform, red life vest with two black straps, black gloves and boots |
 | `_style\cast\pair_rescue_team.jpg` | 搜救隊員＋搜救犬 | 搜尋、找東西、檢索（RAG、搜尋引擎）、聞線索 | the chibi search-and-rescue handler with a yellow rescue helmet with clear visor, yellow rescue suit with red chest panel and silver reflective bands, together with a slim tan German-shepherd-type search dog with black muzzle wearing an orange rescue harness and blue booties |
 | `_style\cast\pair_rescue_dog.jpg` | 搜救犬（單獨） | 只需要狗的畫面（嗅聞、找到東西、忠實夥伴） | a slim tan German-shepherd-type search dog with black muzzle, orange rescue harness, blue booties |
@@ -127,6 +130,7 @@ gloves and boots - he is in front, larger and in focus, <阿遠在做什麼>. SU
 - 所有配角都有四面轉面圖（搜救犬為定裝＋三面），任何角度都可以畫。
 - 2026-11-09 實測：阿遠＋女性紅色制服、阿遠＋EMT，兩組造型都準（範例：`_style\cast\_example_pair_red_f.png`），一張約 50 秒。
 - 生圖失敗的處理規則同下面的🛑段（配角圖 FAIL 也算進連續 FAIL）。
+- ⚠️ draw-gpt **一次只跑一張**：暫存檔以秒命名，同一秒同時開跑會互相蓋掉 prompt（2026-12-23 實測踩到）。
 
 ## 接進字卡
 `make_slide.py` 第 **5** 個參數就是插圖（第 4 個是吉祥物，兩者擇一）：
