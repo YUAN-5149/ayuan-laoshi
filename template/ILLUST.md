@@ -114,6 +114,8 @@ python pipeline\make_anim.py "<draw-gpt 回傳的 path>" "output\<日期>\illust
 | `_style\cast\pair_home_m.jpg` | 居家路人甲・男 40 歲（2026-12-25 新增） | 居家防災、家電、詐騙、日常用 AI 的一般民眾 | the 40-year-old chibi male resident with side-parted black hair greying at the temples, light blue long-sleeve crew-neck top, navy cropped lounge trousers, brown slippers |
 | `_style\cast\pair_home_f.jpg` | 居家路人乙・女 40 歲（2026-12-25 新增） | 居家防災、廚房、家庭、日常用 AI 的一般民眾 | the 40-year-old chibi female resident with shoulder-length black hair with small grey streaks, dusty-pink long-sleeve top, navy cropped trousers, brown slippers |
 | `_style\cast\pair_office_m.jpg` | 戶外路人甲・男 24 歲上班族（2026-12-25 新增） | 職場、通勤、新鮮人學 AI、工作效率 | the 24-year-old chibi male office newcomer with fluffy short black hair, light blue rolled-sleeve shirt, blank ID badge on a navy lanyard, navy trousers, white sneakers, charcoal backpack |
+| `_style\cast\pair_office_f.jpg` | 戶外路人甲・女 23 歲上班族（2026-12-26 新增） | 職場、通勤、新鮮人學 AI、工作效率（和男上班族輪流） | the 23-year-old chibi female office newcomer with side-swept black fringe and a low ponytail with coral hair tie, light blue rolled-sleeve shirt, blank ID badge on a navy lanyard, navy A-line skirt, white sneakers, charcoal backpack |
+| `_style\cast\pair_student_m.jpg` | 高中生・男 17 歲（2026-12-26 新增） | 讀書、作業、考試、運動、校園防災（和女高中生輪流） | the chibi male high-school student with tousled navy-black short hair and lively raised eyebrows, white short-sleeve school shirt with a small crest, navy long trousers with black belt, teal backpack, black wristwatch, white sneakers |
 | `_style\cast\pair_grandpa.jpg` | 阿伯・70 歲（可獨立行走）（2026-12-25 新增） | 長輩用手機、詐騙、獨居安全、把 AI 講成白話 | the 70-year-old chibi Taiwanese grandpa with silver-white hair and grey eyebrows, sage-green short-sleeve polo shirt with a chest pocket, taupe trousers, dark brown shoes, no cane |
 | `_style\cast\pair_student_f.jpg` | 高中生・女 17 歲（2026-12-25 新增） | 讀書、作業、考試、校園防災 | the chibi high-school student with a chestnut-brown high ponytail with teal hair tie and a yellow star hair clip, white short-sleeve school shirt, navy knee-length pleated skirt, white socks and white sneakers, no backpack |
 | `_style\cast\pair_red_m.jpg` | 男性紅色制服消防員（未戴帽） | 同事、對話、一起看電腦、被阿遠解說的人、辦公室日常 | the chibi male firefighter with short black hair, red short-sleeve uniform shirt with chest pockets, dark navy trousers, black belt with silver buckle, black shoes |
@@ -140,13 +142,16 @@ python pipeline\make_anim.py "<draw-gpt 回傳的 path>" "output\<日期>\illust
 
 ### 民眾角色
 - 民眾是**被幫助、一起學的人**，不要畫成取笑對象；不畫受傷、燒傷或血。長輩不要塑造成什麼都不懂。
-- 高中生只用在讀書、校園、防災情境，服裝照參考圖。
+- 高中生（男女）只用在讀書、校園、防災情境，服裝照參考圖。
 
-### 場景：119 指揮中心
-- `-Ref "_style\cast\pair_scene119.jpg"`（左阿遠、右場景），用在**報案、119、派遣、線上求助**的段落，算「場景圖」，不算配角。
-- prompt：阿遠開頭句 → `stands in the foreground of the exact room shown on the right of the reference, a miniature 119 emergency dispatch center with crimson carpet, white desks with triple monitors, black and red chairs` → 動作 → 固定結尾 B。
-- 這是創作場景，**口白不要說「這就是某縣市的指揮中心」**，螢幕內容也不能當真實資料。
-- 正本 `119指揮中心_紅地毯完整版\` 另有 12 張不同角度的現成圖，可直接當插圖用。
+### 場景庫（`_style\scenes\`，2026-12-26 整理）
+目前只有 119 指揮中心，有兩種用法，算「場景圖」，不算配角：
+- **現成圖直接用**：把 `c119_*.png` 當 make_slide 第 5 參數，不必生圖、最快。**直式 Shorts 要用方形版 `sq_*.png`**（橫圖放直式會太小、下面空一大片）；橫式長片才用原檔。適合沒有人的畫面。
+- **讓阿遠進場景**：`-Ref` 用同名的 `pair_*.jpg`（左阿遠、右場景）。prompt：阿遠開頭句 → `stands in the foreground of that exact room shown on the right of the reference, <場景英文>` → 動作 → `Keep the character design and the room exactly identical to the reference.` → 固定結尾 B。
+- 這是創作場景：口白不要說「這就是某縣市的指揮中心」，螢幕內容不能當真實資料。
+- 每支片最多 2 張場景圖，仍要維持「4 張裡至少 3 張有阿遠」。
+
+**119 指揮中心**（報案、派遣、線上求助）：`pair_c119_hall.jpg`；現成圖 `c119_` ＋ hall 空景／operator 派遣員接聽／front 正面／left45／right45／reverse／topview 俯視／desk 工作桌／pov 第一人稱／day_staff 日班／equipment 設備／night 夜班。英文：`a miniature 119 emergency dispatch center with crimson carpet, white desks with triple monitors, black and red chairs`。
 
 ### 有配角時的 prompt 結構
 ```
